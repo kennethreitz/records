@@ -50,6 +50,19 @@ class TestRecordCollection:
             check_id(i, row)
         assert len(rows) == 10
 
+    def test_empty_query_preserves_column_headers(self, db):
+        rows = db.query("SELECT 1 AS id, 'Alice' AS name WHERE 1 = 0")
+        assert rows.all() == []
+        assert rows.dataset.headers == ['id', 'name']
+        assert rows.export('csv').splitlines() == ['id,name']
+
+    def test_empty_query_slice_preserves_column_headers(self, db):
+        rows = db.query("SELECT 1 AS id")
+        empty_slice = rows[:0]
+        assert empty_slice.all() == []
+        assert empty_slice.dataset.headers == ['id']
+        assert rows.export('csv').splitlines() == ['id', '1']
+
 
     # all
 

@@ -107,8 +107,9 @@ class Record(object):
 class RecordCollection(object):
     """A set of excellent Records from a query."""
 
-    def __init__(self, rows):
+    def __init__(self, rows, keys=None):
         self._rows = rows
+        self._keys = keys
         self._all_rows = []
         self.pending = True
 
@@ -162,7 +163,7 @@ class RecordCollection(object):
         if is_int:
             return rows[0]
         else:
-            return RecordCollection(iter(rows))
+            return RecordCollection(iter(rows), keys=self._keys)
 
     def __len__(self):
         return len(self._all_rows)
@@ -177,16 +178,12 @@ class RecordCollection(object):
         # Create a new Tablib Dataset.
         data = tablib.Dataset()
 
-        # If the RecordCollection is empty, just return the empty set
-        # Check number of rows by typecasting to list
-        if len(list(self)) == 0:
-            return data
-
-        # Set the column names as headers on Tablib Dataset.
-        first = self[0]
-
-        data.headers = first.keys()
-        for row in self.all():
+        rows = self.all()
+        if self._keys is not None:
+            data.headers = self._keys
+        elif rows:
+            data.headers = rows[0].keys()
+        for row in rows:
             row = _reduce_datetimes(row.values())
             data.append(row)
 
@@ -384,12 +381,14 @@ class Connection(object):
 
         # Row-by-row Record generator.
         row_gen = iter(Record([], []))
+        keys = None
 
         if cursor.returns_rows:
-            row_gen = (Record(cursor.keys(), row) for row in cursor)
+            keys = cursor.keys()
+            row_gen = (Record(keys, row) for row in cursor)
 
         # Convert psycopg2 results to RecordCollection.
-        results = RecordCollection(row_gen)
+        results = RecordCollection(row_gen, keys=keys)
 
         # Fetch all results if desired.
         if fetchall:

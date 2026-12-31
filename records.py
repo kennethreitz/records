@@ -148,11 +148,18 @@ class RecordCollection(object):
     def __getitem__(self, key):
         is_int = isinstance(key, int)
 
-        # Convert RecordCollection[1] into slice.
         if is_int:
-            key = slice(key, key + 1)
+            stop = None if key < 0 else key + 1
+        else:
+            needs_all = (
+                key.stop is None
+                or key.stop < 0
+                or (key.start is not None and key.start < 0)
+                or (key.step is not None and key.step < 0)
+            )
+            stop = None if needs_all else key.stop
 
-        while key.stop is None or len(self) < key.stop:
+        while stop is None or len(self) < stop:
             try:
                 next(self)
             except StopIteration:
@@ -160,7 +167,7 @@ class RecordCollection(object):
 
         rows = self._all_rows[key]
         if is_int:
-            return rows[0]
+            return rows
         else:
             return RecordCollection(iter(rows))
 
